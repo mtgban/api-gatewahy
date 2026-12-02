@@ -6,12 +6,39 @@ on:
       - 'v*'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  actions: read
+  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      # The app builds master's head whatever ref triggered this run, so
+      # only that commit, with CI green on it, may be deployed.
+      - name: Require master's head with CI passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          head=$(gh api "repos/$REPO/commits/master" --jq .sha)
+          if [ "$SHA" != "$head" ]; then
+            echo "::error::$SHA is not master's head ($head), which is what the app would build"
+            exit 1
+          fi
+          for _ in $(seq 40); do
+            run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=1" \
+              --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"')
+            case "$run" in
+              "completed success") exit 0 ;;
+              completed*|"null null") echo "::error::no passing CI run on $SHA ($run)"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::CI on $SHA did not finish within 20 minutes"
+          exit 1
+
       - name: Install doctl
         uses: digitalocean/action-doctl@v2.5.2
         with:
