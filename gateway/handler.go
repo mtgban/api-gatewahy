@@ -397,7 +397,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	history := route.Kind == "history"
 	// DEV_ACCESS is never issued, so a plan carrying it must not mint a signature;
 	// a history route needs no scope, every other route does.
-	if access.StoreScope == "DEV_ACCESS" || (!history && access.StoreScope == "") {
+	if access.StoreScope == apiaccess.ScopeDev || (!history && access.StoreScope == "") {
 		writeError(w, http.StatusForbidden, "plan has no store scope", route.Game)
 		return
 	}

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+
+	"github.com/mtgban/api-gatewahy/apiaccess"
 )
 
 // ErrNoRoute means the path is not one the gateway forwards.
@@ -93,8 +95,9 @@ func (r Route) BackendPath() string {
 func (r Route) NeedsModes() []string {
 	switch r.Kind {
 	case "singles":
-		return []string{"retail", "buylist"}
+		return []string{apiaccess.ModeRetail, apiaccess.ModeBuylist}
 	case "retail", "buylist", "sealed", "graded", "history", "newspaper":
+		// These kinds are named after the one mode they need.
 		return []string{r.Kind}
 	}
 	return nil
