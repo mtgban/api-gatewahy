@@ -425,6 +425,9 @@ failure injection and call counters. Tests that hit real Stripe need
   treats a changed step, or a flat price under a stepped spec or the reverse,
   as drift, replaced and archived like a changed amount. `Plan.Total`
   charges each add-on through the catalog's `Addon.Amount`. Idempotent.
+  `SeedDryRun` (`catalog seed -dry-run`) computes the same result and writes
+  nothing. Both report `Orphaned`: active prices on a `mtgban_api_` product
+  with no lookup key, which no seed revisits; they are listed, not archived.
 
 ### 6.5 Who calls what
 
@@ -435,7 +438,7 @@ failure injection and call counters. Tests that hit real Stripe need
 | Plan change | `POST /account/plan` | `plan change` | — |
 | Reconcile one | after plan change | `stripe reconcile -sub` | webhook |
 | Reconcile all | `POST /admin/reconcile` | `stripe reconcile` | 03:00 job |
-| Seed | — | `catalog seed` | — |
+| Seed | — | `catalog seed [-dry-run]` | — |
 
 ## 7. Portal (`portal/`)
 

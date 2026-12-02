@@ -14,11 +14,21 @@ func ProductID(key string) string {
 	return "mtgban_api_" + key
 }
 
-// SeedResult lists what Seed changed, by product id or lookup key.
+// SeedResult lists what Seed changed, or SeedDryRun would change, by
+// product id or lookup key.
 type SeedResult struct {
 	Created  []string
 	Updated  []string
 	Archived []string
+	// Orphaned are active Prices on a catalog product that carry no lookup
+	// key, so no seed revisits them: a replacement whose archive failed, or
+	// one made by hand. Seed reports them and leaves them alone.
+	Orphaned []string
+}
+
+// Changed reports whether the seed changed, or would change, anything.
+func (r SeedResult) Changed() bool {
+	return len(r.Created)+len(r.Updated)+len(r.Archived) > 0
 }
 
 type productSpec struct {
@@ -141,10 +151,21 @@ func (s priceSpec) createParams(currency string, transfer bool) *stripe.PriceCre
 // item and interval. A changed amount creates a replacement Price that
 // takes over the lookup key and archives the old one.
 func Seed(ctx context.Context, api API, cat *apiproductlist.ProductList) (SeedResult, error) {
+	return seed(ctx, api, cat, true)
+}
+
+// SeedDryRun reports what Seed would do without writing to Stripe.
+func SeedDryRun(ctx context.Context, api API, cat *apiproductlist.ProductList) (SeedResult, error) {
+	return seed(ctx, api, cat, false)
+}
+
+func seed(ctx context.Context, api API, cat *apiproductlist.ProductList, write bool) (SeedResult, error) {
 	var res SeedResult
 	for _, spec := range productSpecs(cat) {
 		existing, err := api.GetProduct(ctx, spec.id)
 		switch {
+		case IsMissing(err) && !write:
+			res.Created = append(res.Created, spec.id)
 		case IsMissing(err):
 			_, err = api.CreateProduct(ctx, &stripe.ProductCreateParams{
 				ID: stripe.String(spec.id), Name: stripe.String(spec.name),
@@ -156,6 +177,8 @@ func Seed(ctx context.Context, api API, cat *apiproductlist.ProductList) (SeedRe
 			res.Created = append(res.Created, spec.id)
 		case err != nil:
 			return res, fmt.Errorf("get product %s: %w", spec.id, err)
+		case (existing.Name != spec.name || !existing.Active) && !write:
+			res.Updated = append(res.Updated, spec.id)
 		case existing.Name != spec.name || !existing.Active:
 			_, err = api.UpdateProduct(ctx, spec.id, &stripe.ProductUpdateParams{Name: stripe.String(spec.name), Active: stripe.Bool(true)})
 			if err != nil {
@@ -171,8 +194,11 @@ func Seed(ctx context.Context, api API, cat *apiproductlist.ProductList) (SeedRe
 	}
 	byKey := map[string]*stripe.Price{}
 	for _, p := range prices {
-		if p.LookupKey != "" {
+		switch {
+		case p.LookupKey != "":
 			byKey[p.LookupKey] = p
+		case p.Active && p.Product != nil && strings.HasPrefix(p.Product.ID, ProductID("")):
+			res.Orphaned = append(res.Orphaned, p.ID)
 		}
 	}
 	specs, err := priceSpecs(cat)
@@ -183,6 +209,10 @@ func Seed(ctx context.Context, api API, cat *apiproductlist.ProductList) (SeedRe
 		existing := byKey[spec.lookupKey]
 		switch {
 		case existing == nil:
+			if !write {
+				res.Created = append(res.Created, spec.lookupKey)
+				continue
+			}
 			if _, err := api.CreatePrice(ctx, spec.createParams(cat.Currency, false)); err != nil {
 				return res, fmt.Errorf("create price %s: %w", spec.lookupKey, err)
 			}
@@ -191,11 +221,20 @@ func Seed(ctx context.Context, api API, cat *apiproductlist.ProductList) (SeedRe
 			if existing.Active && metadataMatches(existing.Metadata, spec.metadata) {
 				continue
 			}
+			if !write {
+				res.Updated = append(res.Updated, spec.lookupKey)
+				continue
+			}
 			if _, err := api.UpdatePrice(ctx, existing.ID, &stripe.PriceUpdateParams{Active: stripe.Bool(true), Metadata: spec.metadata}); err != nil {
 				return res, fmt.Errorf("update price %s: %w", spec.lookupKey, err)
 			}
 			res.Updated = append(res.Updated, spec.lookupKey)
 		default:
+			if !write {
+				res.Created = append(res.Created, spec.lookupKey)
+				res.Archived = append(res.Archived, existing.ID)
+				continue
+			}
 			if _, err := api.CreatePrice(ctx, spec.createParams(cat.Currency, true)); err != nil {
 				return res, fmt.Errorf("replace price %s: %w", spec.lookupKey, err)
 			}

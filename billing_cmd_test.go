@@ -229,7 +229,11 @@ func billingCmd(t *testing.T, d billingDeps, args ...string) (int, string, strin
 func TestCatalogSeedCreatesThenMatches(t *testing.T) {
 	api := billingtest.NewFakeAPI()
 	d := billingTestDeps(api, apiaccesstest.New())
-	code, out, errb := billingCmd(t, d, "catalog", "seed")
+	code, out, errb := billingCmd(t, d, "catalog", "seed", "-dry-run")
+	if code != 0 || !strings.Contains(out, "would be created "+billing.ProductID("all_data")+"\n") || len(api.Products)+len(api.Prices) != 0 {
+		t.Fatalf("dry run: exit %d, stdout %q, stderr %q, fake holds %d products %d prices", code, out, errb, len(api.Products), len(api.Prices))
+	}
+	code, out, errb = billingCmd(t, d, "catalog", "seed")
 	if code != 0 {
 		t.Fatalf("first seed: exit %d, stderr %q", code, errb)
 	}
