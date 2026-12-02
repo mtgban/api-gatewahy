@@ -458,7 +458,10 @@ The DigitalOcean App Platform app builds this repo's `Dockerfile` from
 config. Pushing a tag `vX.Y.Z` (or running the workflow manually) triggers
 `.github/workflows/deploy.yml`, which installs `doctl` and runs
 `doctl apps create-deployment` against the app recorded in the
-`DO_APIGATEWAY_APP_ID` repo secret.
+`DO_APIGATEWAY_APP_ID` repo secret. The deployment builds master's head
+whatever ref started it, so the workflow refuses any commit that is not
+master's head, and waits up to 20 minutes for CI on that commit to pass
+before deploying. Tag a commit once it is master's head.
 
 The website module is pinned by commit, to a commit on the website's
 `master`. The website rebase-merges its pull requests, which gives every

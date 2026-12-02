@@ -31,12 +31,12 @@ would need a migration, and `prepare` already guards writes); splitting
 needs the app spec in the repo or an image built in Actions, a DigitalOcean
 decision.
 
-- [ ] A1 (in-repo part): refuse anything but master's head, wait for CI; pin action-doctl by SHA. PR [#110](https://github.com/mtgban/api-gatewahy/pull/110)
+- [x] A1 (in-repo part): refuse anything but master's head, wait for CI. PR [#110](https://github.com/mtgban/api-gatewahy/pull/110)
 - [ ] A2: `catalog seed -dry-run`, list orphaned Prices. PR [#111](https://github.com/mtgban/api-gatewahy/pull/111)
-- [x] A3: this PR
-- [ ] A4, A5: first count live subscriptions holding an archived Price; decide between migrating them and reading the subscription's own Prices
+- [x] A3: PR [#112](https://github.com/mtgban/api-gatewahy/pull/112)
+- [x] A4, A5: not done. No live subscription held an archived Price on 2026-12-02, so both stay latent; revisit before a price change leaves one on an old Price
 - [ ] A6: name the constants in apiaccess
-- [ ] A7: re-pin the site at master
+- [x] A7: re-pin the site at master. PR [#114](https://github.com/mtgban/api-gatewahy/pull/114)
 - [ ] A8, A9: when touching those files
 
 Measured 2026-10-01 against master `ff61598`, from a full read of every

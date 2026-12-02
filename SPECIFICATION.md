@@ -574,8 +574,9 @@ go run golang.org/x/vuln/cmd/govulncheck@latest ./...
   runs `doctl apps create-deployment` for the DigitalOcean App Platform app,
   which builds the `Dockerfile` (golang:1.26 → distroless static, nonroot)
   from master. The app spec (instances, health check, env) lives in
-  DigitalOcean, not in this repo. A tag push does not wait for CI on that
-  commit.
+  DigitalOcean, not in this repo. The workflow first refuses a commit that
+  is not master's head, then waits up to 20 minutes for ci.yml's push run
+  on it to succeed.
 
 ## 10. Design principles in the code
 
