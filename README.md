@@ -502,8 +502,9 @@ event's ledger row, and Stripe retries.
 
 Dashboard setup, once per mode (test, then live):
 
-1. `api-gatewahy catalog seed` to create the products and prices. For the
-   order of this release's pin, seed and site deploy, see
+1. `api-gatewahy catalog seed` to create the products and prices. A price
+   change also moves the website pin and the site's pricing page; for the
+   order those go in, and why, see the stepped add-ons release in
    [docs/release-1270.md](docs/release-1270.md).
 2. Developers, Webhooks: add an endpoint for
    `https://api.mtgban.com/stripe/webhook` subscribed to
@@ -563,20 +564,13 @@ shorthands; if a key stops resolving the reconcile alerts and leaves the row
 as it was, except that a cancelled subscription still ends its row. The
 account page's Change plan link maps a stored scope back to family keys and
 drops any shorthand no current family owns; when one of the plan's sites
-cannot be read it leaves the stores out of the link rather than narrow them. Existing entitlement rows are not
-rewritten, but an `a la carte` subscription created before this change carries
-the old catalog keys (`CK`, `SCG`) in its metadata; those no longer resolve, so
-its reconcile alerts until an operator sets the metadata `stores` to family keys.
+cannot be read it leaves the stores out of the link rather than narrow them.
+A subscription whose metadata `stores` holds catalog shorthands (`CK`,
+`SCG`) instead of family keys does not resolve, so its reconcile alerts
+until an operator sets the metadata to family keys.
 
-`known_stores` is gone from the config. The decoder rejects any other unknown
-key, but still accepts and ignores `known_stores` specifically, so an old
-config that still sets it loads.
-
-This needs the website change that serves `/api-plans/stores.json` and drops
-the store list from `apiproductlist/products.json`. That website PR merges
-first; the gateway's pin of the website module is bumped afterwards (the
-current pin still carries the old store types, which the gateway no longer
-reads).
+The config decoder rejects unknown keys, except `known_stores`, which an
+older config may still set and which is ignored.
 
 ## Onboarding a game
 

@@ -62,8 +62,9 @@ trust their output; todo/refactor.md records the last measurement.
   the portal on. Code that needs either must handle it being off.
 - A new config key needs a default in `applyDefaults` or a check in
   `Validate`, a row in README's Configuration table, and a test in
-  `config_test.go`. Config ignores unknown keys, so a typo in a key name
-  fails silently.
+  `config_test.go`. The decoder rejects unknown keys, so a renamed key
+  breaks every config that still sets the old name; keep accepting it, as
+  `RetiredKnownStores` does for `known_stores`.
 
 ## Repository conventions
 
@@ -90,9 +91,8 @@ trust their output; todo/refactor.md records the last measurement.
 - Plain stdlib tests: internal (`package x`), table-driven where it fits,
   no assertion library, no `t.Parallel`.
 - **No `reflect`**, tests included, as in go-mtgban and mtgban-website:
-  compare with `slices`/`maps` or a comparison written for the type. Six
-  billing test files still import it until todo/refactor.md D7a lands the
-  lint rule; don't add a seventh.
+  compare with `slices`/`maps` or a comparison written for the type.
+  revive's `imports-blocklist` enforces it.
 - Calls folded into an `if` (`if err := f(); err != nil`) are neither
   required nor banned here, unlike go-mtgban: follow the surrounding code.
 
@@ -101,13 +101,14 @@ trust their output; todo/refactor.md records the last measurement.
 | Path | Responsibility |
 |---|---|
 | `main.go` | Command registry and dispatch; signal context |
-| `serve.go` | `serve`: wiring, background jobs, mux, panic recovery, graceful shutdown |
+| `serve.go` | `serve`: wiring, background jobs, the daily summary text, mux, panic recovery, graceful shutdown |
 | `admin.go` | `account`, `key`, `grant`, `usage` subcommands |
 | `billing_cmd.go` | `catalog`, `checkout`, `invite`, `stripe`, `portal`, `plan` subcommands |
 | `config/` | Load (file or b2://), defaults, validation |
 | `apiaccess/` | The Postgres store: `migrations.go` (append-only migrations), one file per table or aggregate, `notify.go` (cache reload over LISTEN/NOTIFY) |
-| `gateway/` | `/v1` and `/v2` handler and reverse proxy, key resolver cache, usage meter, prober, daily summary text |
-| `billing/` | Plans from the catalog, store families from the game sites, Stripe client, checkout, webhook, reconcile, plan change, seed |
+| `gateway/` | `/v1` and `/v2` handler and reverse proxy, key resolver cache, usage meter, prober |
+| `clientip/` | The client address from the configured proxy header, shared by gateway and portal |
+| `billing/` | Plans from the catalog, store families from the game sites, Stripe client, checkout, webhook, reconcile, plan change, seed; `billingtest/` holds the fake Stripe and stores |
 | `portal/` | Customer and admin pages; `templates/` and `static/` are embedded |
 | `session/` | Signed session and pending-checkout cookies, CSRF tokens |
 | `mailer/`, `discord/` | SMTP or log mail; Discord webhook alerts |
@@ -165,12 +166,12 @@ trust their output; todo/refactor.md records the last measurement.
 ## Testing patterns
 
 - `apiaccess` tests run against real Postgres via `testClient(t)`. Other
-  packages use hand-written fakes: `portal/mem_test.go`,
-  `billing/store_test.go`, `billing/fake_test.go`, root `admin_test.go`.
-  **A change to an `apiaccess` method's behaviour must be mirrored in every
-  fake that implements it.** The fakes already diverge in places
-  (todo/refactor.md S3), so prove behaviour that depends on the store's
-  rules in `apiaccess` tests, not through a fake.
+  packages use the in-memory `apiaccess/apiaccesstest.MemStore` and the
+  fake Stripe in `billing/billingtest`. **A change to an `apiaccess`
+  method's behaviour must be mirrored in `MemStore`**, and
+  `apiaccess/contract_test.go` runs each scenario against both, so add one
+  there for the new rule. Prove behaviour that depends on the store's
+  rules against Postgres, not through the fake.
 - Portal tests: `newTestServer(t)` freezes time at 2026-09-20 12:00 UTC;
   `ts.do`, `ts.signIn`, `ts.handoff`, and `cookieFor` cover requests,
   sessions and handoffs. POSTs carry `Origin: https://api.test`.

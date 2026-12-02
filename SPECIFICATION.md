@@ -40,8 +40,8 @@ main (main.go, serve.go, admin.go, billing_cmd.go)
  ├── billing     catalog plans, store families, Stripe, checkout, webhook, reconcile
  │    └── apiaccess
  ├── portal      customer + admin pages
- │    ├── apiaccess, billing, session, mailer
- │    └── gateway  (ClientIP only)
+ │    └── apiaccess, billing, session, mailer, clientip
+ ├── clientip    client address from the configured proxy header
  ├── session     signed cookies, CSRF tokens
  ├── mailer      SMTP (STARTTLS) or log
  ├── discord     webhook poster
@@ -51,7 +51,9 @@ main (main.go, serve.go, admin.go, billing_cmd.go)
 ```
 
 `apiaccess` imports no sibling package; `gateway` never imports `billing`,
-`portal` or `config`. Only `main` knows about config and wires everything.
+`portal` or `config`. `main` wires everything; the one other reader of
+config is `billing.NewSiteStoreClient`, which takes the games' upstreams
+from it.
 
 ### 1.2 What comes from mtgban-website
 
@@ -272,16 +274,16 @@ flip or a new row does.
 | `route.go` | `ParseRoute`: only `/v1/{game}/{sub}` (to `/api/mtgban/{sub}`) and `/v2/{game}/{sub}` (to `/api/v2/{sub}`); kinds search, meta (sets/stores, and finishes in v2), retail/buylist/sealed, singles (`all` is its alias, and v1's only name for it), graded, history and newspaper (v2 only); `Rest` is the backend path under `/api/` (`mtgban/...` or `v2/...`); rejects `..`; `NeedsModes` |
 | `access.go` | `Resolve(ents, game, now) (Access, bool)`: union of active rows naming the game; ALL > BASE > explicit union; `LookbackDays` is the max over history rows; empty scopes contribute nothing |
 | `resolver.go` | `Resolver`: key hash → `apiaccess.Lookup` cache with TTL, negative caching, stale-on-error, 10,000-entry bound plus 1,000 for unknown keys |
-| `handler.go` | `Handler.ServeHTTP`, one `httputil.ReverseProxy` + `http.Transport` per game, `ClientIP`, `statusWriter`, history limiter; history and newspaper routes (`passStatus`) pass the backend's 400, 404 and 503 through, never 401 or 403, and leave with a `private` Cache-Control (`privateCacheControl`); `mintSig` adds `APIlookback` for a positive lookback |
+| `handler.go` | `Handler.ServeHTTP`, one `httputil.ReverseProxy` + `http.Transport` per game, `statusWriter`, history limiter; history and newspaper routes (`passStatus`) pass the backend's 400, 404 and 503 through, never 401 or 403, and leave with a `private` Cache-Control (`privateCacheControl`); `mintSig` adds `APIlookback` for a positive lookback |
 | `meter.go` | `UsageMeter`: non-blocking `Record`, batched COPY every 5 s or 200 rows, 3 attempts, then drop and count. Each call also sends one observability event: tier and device `api`, the path as the endpoint family from the website's `observability.APIFamily`, and no account or key identifier |
 | `probe.go` | `Prober`: hourly signature health check per game |
 | `errors.go` | `writeError` JSON `{"error", "game"}` |
-| `summary.go` | `SummaryText` for the daily Discord post |
+| `sig.go` | `mintSig`, the one signature minter for the handler and the prober |
 
 ### 5.2 One request
 
 1. Non-GET → 405. Bad route → 404. Unknown game → 404.
-2. `ClientIP`: the last comma element of the configured header if it is an
+2. `clientip.FromRequest`: the last comma element of the configured header if it is an
    IP literal without a zone, else the peer. Per-IP limiter **before** any
    key is read → 429 with `Retry-After: 1`.
 3. Key from `Authorization: Bearer …`, else `?key=`. Missing → 401;
@@ -520,7 +522,8 @@ one instance they are global.
   mail to a writer (production fallback and test capture).
 - **discord**: `Poster.Post(ctx, msg)` with `allowed_mentions` off, 10 s
   timeout; errors are scrubbed so the hook URL never leaks; an empty hook
-  only logs. No splitting at Discord's 2,000-character limit.
+  only logs. A message past Discord's 2,000-character limit is split
+  across posts at line boundaries.
 
 ## 9. Development
 
@@ -550,11 +553,10 @@ go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 - Internal tests (`package x`), stdlib only, no assertion library; table
   tests over anonymous structs; status code + body substring assertions,
   no golden files; no `t.Parallel`.
-- Fakes are hand-written per consumer: `portal/mem_test.go` (the 31-method
-  `portal.Store`), `billing/store_test.go`, root `admin_test.go`,
-  `gateway/resolver_test.go`, `billing/fake_test.go` (`fakeAPI`, `fakeStores`),
-  `portal/fake_stripe_test.go`. They are kept in step with `apiaccess` by
-  hand; several already diverge (todo/refactor.md).
+- Two shared fakes: `apiaccess/apiaccesstest.MemStore`, which
+  `apiaccess/contract_test.go` runs against the same scenarios as Postgres,
+  and `billing/billingtest` (`FakeAPI` for Stripe, the store-family fakes).
+  `gateway/resolver_test.go` keeps its own `fakeSource`.
 - Consumers declare narrow interfaces next to their use and assert
   `var _ Store = (*apiaccess.Client)(nil)`.
 - Clocks are injected as `Now func() time.Time` / `now` fields; the portal
