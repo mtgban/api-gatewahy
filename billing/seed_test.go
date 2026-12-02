@@ -242,3 +242,67 @@ func TestSeedReplacesATieredPriceWhoseStepChanged(t *testing.T) {
 		t.Errorf("replacement tiers %v", tiersOf(p))
 	}
 }
+
+// pricedAt is testCatalog with one package's monthly amount changed.
+func pricedAt(pkg string, monthly int64) *apiproductlist.ProductList {
+	changed := *testCatalog
+	changed.Packages = append([]apiproductlist.Package(nil), testCatalog.Packages...)
+	for i := range changed.Packages {
+		if changed.Packages[i].Key == pkg {
+			changed.Packages[i].Monthly = monthly
+		}
+	}
+	return &changed
+}
+
+func TestSeedDryRunWritesNothing(t *testing.T) {
+	ctx := context.Background()
+	empty := billingtest.NewFakeAPI()
+	res, err := billing.SeedDryRun(ctx, empty, testCatalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantItems := len(testCatalog.Packages) + len(testCatalog.Addons)
+	if len(res.Created) != wantItems*(1+len(testCatalog.Intervals)) || len(empty.Products) != 0 || len(empty.Prices) != 0 {
+		t.Errorf("dry run on an empty Stripe: %+v, fake holds %d products %d prices", res, len(empty.Products), len(empty.Prices))
+	}
+
+	f := billingtest.SeededFakeAPI(t, testCatalog)
+	old := f.PriceByKey("all_stores_monthly")
+	writes := f.Calls["CreatePrice"] + f.Calls["UpdatePrice"] + f.Calls["CreateProduct"] + f.Calls["UpdateProduct"]
+	res, err = billing.SeedDryRun(ctx, f, pricedAt("all_stores", 55000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(res.Created, []string{"all_stores_monthly", "all_stores_quarterly"}) || len(res.Archived) != 2 || !slices.Contains(res.Archived, old.ID) {
+		t.Errorf("dry run of a changed amount: %+v", res)
+	}
+	if got := f.Calls["CreatePrice"] + f.Calls["UpdatePrice"] + f.Calls["CreateProduct"] + f.Calls["UpdateProduct"]; got != writes {
+		t.Errorf("dry run wrote to Stripe: %d writes, want %d", got, writes)
+	}
+	if !old.Active || old.LookupKey != "all_stores_monthly" {
+		t.Errorf("dry run touched the old price: %+v", old)
+	}
+}
+
+func TestSeedReportsOrphanedPrice(t *testing.T) {
+	ctx := context.Background()
+	f := billingtest.SeededFakeAPI(t, testCatalog)
+	old := f.PriceByKey("all_stores_monthly")
+	f.Fail["UpdatePrice"] = &stripe.Error{Msg: "boom", HTTPStatusCode: 500}
+	if _, err := billing.Seed(ctx, f, pricedAt("all_stores", 55000)); err == nil {
+		t.Fatal("seed with a failing archive succeeded")
+	}
+	delete(f.Fail, "UpdatePrice")
+	if !old.Active || old.LookupKey != "" {
+		t.Fatalf("setup: old price %+v, want active with its key moved", old)
+	}
+
+	res, err := billing.SeedDryRun(ctx, f, pricedAt("all_stores", 55000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(res.Orphaned, []string{old.ID}) {
+		t.Errorf("orphaned = %v, want [%s]", res.Orphaned, old.ID)
+	}
+}

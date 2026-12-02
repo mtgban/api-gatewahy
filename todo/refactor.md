@@ -32,7 +32,7 @@ needs the app spec in the repo or an image built in Actions, a DigitalOcean
 decision.
 
 - [x] A1 (in-repo part): refuse anything but master's head, wait for CI. PR [#110](https://github.com/mtgban/api-gatewahy/pull/110)
-- [ ] A2: `catalog seed -dry-run`, list orphaned Prices. PR [#111](https://github.com/mtgban/api-gatewahy/pull/111)
+- [x] A2: `catalog seed -dry-run`, list orphaned Prices. PR [#111](https://github.com/mtgban/api-gatewahy/pull/111)
 - [x] A3: PR [#112](https://github.com/mtgban/api-gatewahy/pull/112)
 - [x] A4, A5: not done. No live subscription held an archived Price on 2026-12-02, so both stay latent; revisit before a price change leaves one on an old Price
 - [ ] A6: name the constants in apiaccess

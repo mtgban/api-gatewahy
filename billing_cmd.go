@@ -99,25 +99,32 @@ func runBilling(ctx context.Context, d billingDeps, cmd string, args []string, s
 
 func catalogSeed(ctx context.Context, d billingDeps, args []string, stdout, stderr io.Writer) int {
 	fs := verbFlags("catalog seed", stderr)
+	dryRun := fs.Bool("dry-run", false, "print what the seed would change, and change nothing")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	res, err := billing.Seed(ctx, d.api, d.cat)
+	seed, prefix := billing.Seed, ""
+	if *dryRun {
+		seed, prefix = billing.SeedDryRun, "would be "
+	}
+	res, err := seed(ctx, d.api, d.cat)
 	if err != nil {
 		return fail(stderr, err)
 	}
-	if len(res.Created)+len(res.Updated)+len(res.Archived) == 0 {
+	if !res.Changed() {
 		fmt.Fprintln(stdout, "Stripe already matches the catalog")
-		return 0
 	}
 	for _, id := range res.Created {
-		fmt.Fprintln(stdout, "created", id)
+		fmt.Fprintln(stdout, prefix+"created", id)
 	}
 	for _, id := range res.Updated {
-		fmt.Fprintln(stdout, "updated", id)
+		fmt.Fprintln(stdout, prefix+"updated", id)
 	}
 	for _, id := range res.Archived {
-		fmt.Fprintln(stdout, "archived", id)
+		fmt.Fprintln(stdout, prefix+"archived", id)
+	}
+	for _, id := range res.Orphaned {
+		fmt.Fprintln(stdout, "orphaned", id, "(active with no lookup key; archive it in the dashboard)")
 	}
 	return 0
 }

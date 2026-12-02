@@ -177,7 +177,7 @@ game.
 
 These need `STRIPE_SECRET_KEY` in the environment.
 
-`catalog seed`: creates or updates one Stripe Product per catalog package and
+`catalog seed [-dry-run]`: creates or updates one Stripe Product per catalog package and
 add-on and one Price per item and interval, looked up by `lookup_key`
 (`starter_monthly`, `extra_game_quarterly`, ...). Rerunning is a no-op unless
 the catalog changed; a changed amount creates a replacement Price and archives
@@ -192,7 +192,11 @@ this version is deployed: a history subscription's webhook cannot reconcile
 before the gateway accepts scope-less history rows. The same holds for a
 catalog that lists the `newspaper` add-on: seed it only once the gateway that
 knows the `newspaper` mode is deployed, or a bought add-on reconciles into a
-mode the gateway refuses.
+mode the gateway refuses. `-dry-run` prints the same lines prefixed
+"would be" and writes nothing, so run it first in live mode. Either form
+also lists as `orphaned` every active Price on a catalog product that has
+no lookup key, such as a replacement whose archive failed; no seed
+revisits those, so archive them in the dashboard.
 
 `checkout link -email -package [-games] [-stores] [-interval] [-invite]`:
 prints a hosted Checkout URL for the account. `-games` defaults to `magic`
