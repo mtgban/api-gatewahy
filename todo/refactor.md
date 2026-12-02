@@ -35,7 +35,7 @@ decision.
 - [ ] A2: `catalog seed -dry-run`, list orphaned Prices. PR [#111](https://github.com/mtgban/api-gatewahy/pull/111)
 - [x] A3: PR [#112](https://github.com/mtgban/api-gatewahy/pull/112)
 - [x] A4, A5: not done. No live subscription held an archived Price on 2026-12-02, so both stay latent; revisit before a price change leaves one on an old Price
-- [ ] A6: name the constants in apiaccess
+- [x] A6: name the constants in apiaccess. PR [#113](https://github.com/mtgban/api-gatewahy/pull/113)
 - [x] A7: re-pin the site at master. PR [#114](https://github.com/mtgban/api-gatewahy/pull/114)
 - [ ] A8, A9: when touching those files
 

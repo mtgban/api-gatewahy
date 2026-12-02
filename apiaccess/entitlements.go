@@ -13,23 +13,31 @@ import (
 	"github.com/lib/pq"
 )
 
-// Store scope presets the backend understands. DEV_ACCESS is never issued.
+// Store scope presets the backend understands.
 const (
 	ScopeAll  = "ALL_ACCESS"
 	ScopeBase = "BASE_ACCESS"
+	// ScopeDev is never issued, and a plan carrying it mints no signature.
+	ScopeDev = "DEV_ACCESS"
 )
 
-// ModeHistory is the price-history mode; a row granting it grants nothing else.
-const ModeHistory = "history"
-
-// ModeNewspaper is the newspaper reports mode, granted beside a price row's modes.
-const ModeNewspaper = "newspaper"
+// Modes the backend understands.
+const (
+	ModeRetail  = "retail"
+	ModeBuylist = "buylist"
+	ModeSealed  = "sealed"
+	ModeGraded  = "graded"
+	// ModeNewspaper is the newspaper reports mode, granted beside a price row's modes.
+	ModeNewspaper = "newspaper"
+	// ModeHistory is the price-history mode; a row granting it grants nothing else.
+	ModeHistory = "history"
+)
 
 // MaxLookbackDays caps a history lookback at ten years, the archive's depth.
 const MaxLookbackDays = 3650
 
 // ValidModes in canonical order.
-var ValidModes = []string{"retail", "buylist", "sealed", "graded", ModeNewspaper, ModeHistory}
+var ValidModes = []string{ModeRetail, ModeBuylist, ModeSealed, ModeGraded, ModeNewspaper, ModeHistory}
 
 // EntitlementStatus says whether a row can still grant access.
 type EntitlementStatus string
@@ -104,7 +112,7 @@ func ValidateStoreScope(scope string) (string, error) {
 }
 
 // presetScopeNames are only valid standing alone; one inside a comma list is rejected.
-var presetScopeNames = []string{ScopeAll, ScopeBase, "DEV_ACCESS"}
+var presetScopeNames = []string{ScopeAll, ScopeBase, ScopeDev}
 
 // canonicalStoreScope canonicalizes scope; operators type shorthands and nothing checks them against a list.
 // Presets are case-insensitive and must stand alone; explicit tokens are backend shorthands and keep their case.
@@ -113,7 +121,7 @@ func canonicalStoreScope(scope string) (string, error) {
 	switch strings.ToUpper(scope) {
 	case ScopeAll, ScopeBase:
 		return strings.ToUpper(scope), nil
-	case "DEV_ACCESS":
+	case ScopeDev:
 		return "", errors.New("DEV_ACCESS cannot be granted")
 	}
 	var out []string
