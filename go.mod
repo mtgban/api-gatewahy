@@ -6,7 +6,7 @@ toolchain go1.26.11
 
 require (
 	github.com/lib/pq v1.12.3
-	github.com/mtgban/mtgban-website v0.0.0-20261125204126-7e5b90e2caf4
+	github.com/mtgban/mtgban-website v0.0.0-20261202080430-1d2633a22c34
 	github.com/mtgban/simplecloud v0.1.3
 	github.com/stripe/stripe-go/v84 v84.4.1
 	golang.org/x/sync v0.25.0
