@@ -1,5 +1,44 @@
 # Refactor plan: the measured list and the checklist
 
+## 2026-12 audit
+
+Measured 2026-12-01 against master `3df0d40`, over the 87 commits since the
+list below (v2 routing; the history, newspaper, graded and singles kinds;
+stepped add-ons), then reviewed independently. Every phase below is done.
+
+Gates: build, vet, `gofmt -s`, revive and staticcheck are clean. govulncheck
+finds 0 reachable vulnerabilities on go1.26.11; go1.27.1 has 14 stdlib ones
+fixed in 1.27.2, so the toolchain move goes straight to 1.27.2 or later.
+Non-DB coverage is 69.4%, which can't be compared with the 80.0% below,
+measured with the DB tests.
+
+| # | Item | Type | I/R/E | Score | Evidence |
+|---|---|---|---|---|---|
+| A1 | Deploys are not gated on CI | Infra | 3/4/1 | 35 | `deploy.yml` deploys master whatever ref starts it (the app spec builds `master`), and nothing waits for CI. The last two deploys were dispatches; 33 commits follow v0.1.1 |
+| A2 | `catalog seed` has no dry-run; an orphaned Price is never revisited | Billing ops | 3/4/2 | 28 | A live seed archives Prices. A replace whose archive fails leaves the old Price active with no lookup key, outside `byKey` |
+| A3 | SPEC, README and AGENTS have drifted | Docs | 2/2/1 | 20 | SPEC lists `gateway/summary.go` and `ClientIP` in the gateway; AGENTS names deleted fakes, a `reflect` exception that is gone, and says config ignores unknown keys; README narrates past migrations |
+| A4 | Proration direction compares catalog totals | Billing | 2/2/2 | 16 | `prorationBehavior` uses `Plan.Total(cat)`. On a grandfathered subscription a package swap can defer a real increase to renewal. Stripe still prorates from the items' own Prices. Latent while no live subscription holds an archived Price |
+| A5 | The plan-change confirm page quotes catalog totals | Billing/UX | 2/2/2 | 16 | `portal/checkout.go` quotes `Plan.Total`; a grandfathered subscriber is billed something else. Same root as A4 |
+| A6 | Bare scope and mode literals | Code | 2/1/1 | 15 | `gateway/handler.go` (`"history"`, `"newspaper"`, `"DEV_ACCESS"`), `probe.go` (`"BASE_ACCESS"`, `"retail"`), `route.go`'s `NeedsModes`; apiaccess has no constant for most modes or for DEV_ACCESS |
+| A7 | Website pin far behind master | Deps | 1/2/1 | 15 | 280 commits; 17 touch `observability`, 2 `timeseries` |
+| A8 | The prober never mints a lookback or mode beyond retail | Ops | 2/1/3 | 9 | `probe.go` probes `stores.json` with BASE_ACCESS/retail. Needs a cheap site-side target first |
+| A9 | Wall clock in code tests drive | Test | 1/1/2 | 8 | `apiaccess/invites.go`, `magiclinks.go`, `entitlements.go`'s `ValidFrom` default, the gateway usage `Ts` |
+
+Not worth doing: a per-kind policy table in the gateway (graded touched
+three files, singles one); a CHECK on entitlement modes (each new mode
+would need a migration, and `prepare` already guards writes); splitting
+`package main` (1,559 lines). Building the tagged commit rather than master
+needs the app spec in the repo or an image built in Actions, a DigitalOcean
+decision.
+
+- [ ] A1 (in-repo part): refuse anything but master's head, wait for CI; pin action-doctl by SHA. PR [#110](https://github.com/mtgban/api-gatewahy/pull/110)
+- [ ] A2: `catalog seed -dry-run`, list orphaned Prices. PR [#111](https://github.com/mtgban/api-gatewahy/pull/111)
+- [x] A3: this PR
+- [ ] A4, A5: first count live subscriptions holding an archived Price; decide between migrating them and reading the subscription's own Prices
+- [ ] A6: name the constants in apiaccess
+- [ ] A7: re-pin the site at master
+- [ ] A8, A9: when touching those files
+
 Measured 2026-10-01 against master `ff61598`, from a full read of every
 package with the DB tests on. Each item scores (Impact + Risk) × (6 − Effort),
 all three on 1–5; effort S is under half a day, M half a day to two, L
