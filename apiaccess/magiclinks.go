@@ -10,7 +10,7 @@ import (
 // CreateMagicLink mints a one-time sign-in token for the account and stores its hash.
 func (c *Client) CreateMagicLink(ctx context.Context, accountID int64, ttl time.Duration) (string, error) {
 	// Expired links are swept on the way in, mirroring ConsumeNonce.
-	if _, err := c.db.ExecContext(ctx, `DELETE FROM magic_links WHERE expires_at < $1`, time.Now()); err != nil {
+	if _, err := c.db.ExecContext(ctx, `DELETE FROM magic_links WHERE expires_at < $1`, c.now()); err != nil {
 		return "", err
 	}
 	buf := make([]byte, 32)
@@ -20,7 +20,7 @@ func (c *Client) CreateMagicLink(ctx context.Context, accountID int64, ttl time.
 	token := base64.RawURLEncoding.EncodeToString(buf)
 	_, err := c.db.ExecContext(ctx,
 		`INSERT INTO magic_links (token_hash, account_id, expires_at) VALUES ($1, $2, $3)`,
-		HashKey(token), accountID, time.Now().Add(ttl))
+		HashKey(token), accountID, c.now().Add(ttl))
 	if err != nil {
 		return "", err
 	}

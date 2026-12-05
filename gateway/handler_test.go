@@ -1392,3 +1392,21 @@ func TestPrivateCacheControl(t *testing.T) {
 		}
 	}
 }
+
+func TestUsageTsIsTheInjectedClock(t *testing.T) {
+	be := fakeBackend(t, "s3cret")
+	defer be.Close()
+	h, meter := testHandler(t, be, "s3cret")
+	// Ahead of the wall clock, so the minted signature is still live at the backend.
+	frozen := time.Now().Add(time.Hour).Truncate(time.Second)
+	h.now = func() time.Time { return frozen }
+
+	if rec, _ := do(h, "GET", "/v1/magic/retail/NEO.json", goodKey); rec.Code != 200 {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+	meter.mu.Lock()
+	defer meter.mu.Unlock()
+	if len(meter.rows) != 1 || !meter.rows[0].Ts.Equal(frozen) {
+		t.Errorf("usage rows %+v, want one at %v", meter.rows, frozen)
+	}
+}

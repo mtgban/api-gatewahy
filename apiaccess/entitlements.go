@@ -232,8 +232,9 @@ func CanonicalEntitlement(e Entitlement) (Entitlement, error) {
 	return e, nil
 }
 
-// prepareEntitlement canonicalizes and validates e and returns the nullable columns.
-func prepareEntitlement(e Entitlement) (Entitlement, sql.NullTime, sql.NullString, error) {
+// prepareEntitlement canonicalizes and validates e and returns the nullable
+// columns; a zero ValidFrom becomes now.
+func prepareEntitlement(e Entitlement, now time.Time) (Entitlement, sql.NullTime, sql.NullString, error) {
 	e, err := CanonicalEntitlement(e)
 	if err != nil {
 		return Entitlement{}, sql.NullTime{}, sql.NullString{}, err
@@ -242,7 +243,7 @@ func prepareEntitlement(e Entitlement) (Entitlement, sql.NullTime, sql.NullStrin
 		e.Status = EntitlementActive
 	}
 	if e.ValidFrom.IsZero() {
-		e.ValidFrom = time.Now()
+		e.ValidFrom = now
 	}
 	if e.Addons == nil {
 		e.Addons = []string{}
@@ -261,7 +262,7 @@ func prepareEntitlement(e Entitlement) (Entitlement, sql.NullTime, sql.NullStrin
 // AddEntitlement canonicalizes e's scope and modes, validates their
 // syntax (a preset is refused anywhere but alone), then inserts it.
 func (c *Client) AddEntitlement(ctx context.Context, e Entitlement) (Entitlement, error) {
-	e, until, ext, err := prepareEntitlement(e)
+	e, until, ext, err := prepareEntitlement(e, c.now())
 	if err != nil {
 		return Entitlement{}, err
 	}
@@ -284,7 +285,7 @@ func (c *Client) UpsertStripeEntitlement(ctx context.Context, e Entitlement) (En
 	if e.ExternalRef == "" {
 		return Entitlement{}, errors.New("apiaccess: external_ref is required")
 	}
-	e, until, ext, err := prepareEntitlement(e)
+	e, until, ext, err := prepareEntitlement(e, c.now())
 	if err != nil {
 		return Entitlement{}, err
 	}

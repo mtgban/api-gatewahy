@@ -38,7 +38,7 @@ func scanTrial(row scanner) (Trial, error) {
 func (c *Client) CreateTrial(ctx context.Context, email string, endsAt, notBefore time.Time, ent Entitlement) (Trial, error) {
 	email = NormalizeEmail(email)
 	ent.ValidUntil = &endsAt
-	ent, until, ext, err := prepareEntitlement(ent)
+	ent, until, ext, err := prepareEntitlement(ent, c.now())
 	if err != nil {
 		return Trial{}, err
 	}
