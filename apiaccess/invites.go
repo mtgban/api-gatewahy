@@ -46,7 +46,7 @@ func (c *Client) CreateInvite(ctx context.Context, intervalKey, email string, tt
 	token := base64.RawURLEncoding.EncodeToString(buf)
 	inv, err := scanInvite(c.db.QueryRowContext(ctx,
 		`INSERT INTO invites (token_hash, interval_key, email, expires_at, note) VALUES ($1, $2, $3, $4, $5) RETURNING `+inviteCols,
-		HashKey(token), intervalKey, NormalizeEmail(email), time.Now().Add(ttl), note))
+		HashKey(token), intervalKey, NormalizeEmail(email), c.now().Add(ttl), note))
 	if err != nil {
 		return "", Invite{}, err
 	}

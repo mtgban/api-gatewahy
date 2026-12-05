@@ -37,7 +37,8 @@ decision.
 - [x] A4, A5: not done. No live subscription held an archived Price on 2026-12-02, so both stay latent; revisit before a price change leaves one on an old Price
 - [x] A6: name the constants in apiaccess. PR [#113](https://github.com/mtgban/api-gatewahy/pull/113)
 - [x] A7: re-pin the site at master. PR [#114](https://github.com/mtgban/api-gatewahy/pull/114)
-- [ ] A8, A9: when touching those files
+- [ ] A8: when the site has a cheap target to probe a lookback against
+- [x] A9: inject the clock in apiaccess and the gateway's usage row
 
 Measured 2026-10-01 against master `ff61598`, from a full read of every
 package with the DB tests on. Each item scores (Impact + Risk) × (6 − Effort),

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	// registers the postgres driver database/sql opens by name
 	_ "github.com/lib/pq"
@@ -22,6 +23,15 @@ var ErrStripeEntitlement = errors.New("apiaccess: a Stripe entitlement is cancel
 // Client wraps a connection pool and the schema it expects.
 type Client struct {
 	db *sql.DB
+	// Now is the clock for expiries and default start times; nil means time.Now.
+	Now func() time.Time
+}
+
+func (c *Client) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
 }
 
 // NewClient opens a pool, pings, and applies pending migrations.

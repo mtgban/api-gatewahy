@@ -432,6 +432,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-MTGBAN-Account", strconv.FormatInt(lk.Account.ID, 10))
 
 	sw := &statusWriter{ResponseWriter: w}
+	// The duration is timed on the monotonic clock; the row's Ts is the injected now.
 	start := time.Now()
 	// Deferred: ReverseProxy panics with ErrAbortHandler when a copy dies mid-stream.
 	defer func() {
@@ -441,7 +442,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			status = 499
 		}
 		h.meter.Record(apiaccess.Usage{
-			Ts:         start,
+			Ts:         now,
 			KeyID:      lk.Key.ID,
 			AccountID:  lk.Account.ID,
 			Game:       route.Game,
