@@ -22,16 +22,18 @@ type FakeStores struct {
 
 var _ billing.StoreLister = (*FakeStores)(nil)
 
-// NewFakeStores lists magic and pokemon, both implying TCGplayer.
+// NewFakeStores lists magic and pokemon, both with TCGplayer, the starter
+// package's bundled family: magic under implied, pokemon among its stores.
 func NewFakeStores() *FakeStores {
-	tcg := billing.StoreFamily{Key: "tcgplayer", Name: "TCGplayer", Shorthands: []string{"TCGLow", "TCGMarket", "TCGDirect", "TCGDirectNet", "TCGPlayer"}}
+	tcg := billing.StoreFamily{Key: "tcg", Name: "TCGplayer", Shorthands: []string{"TCGLow", "TCGMarket", "TCGDirect", "TCGDirectNet", "TCGPlayer"}}
 	return &FakeStores{Calls: map[string]int{}, Sites: map[string]billing.SiteStores{
 		"magic": {Game: "magic", Implied: []billing.StoreFamily{tcg}, Stores: []billing.StoreFamily{
 			{Key: "cardkingdom", Name: "Card Kingdom", Shorthands: []string{"CK"}},
 			{Key: "coolstuffinc", Name: "CoolStuffInc", Shorthands: []string{"CSI"}},
 			{Key: "starcitygames", Name: "Star City Games", Shorthands: []string{"SCG"}},
 		}},
-		"pokemon": {Game: "pokemon", Implied: []billing.StoreFamily{tcg}, Stores: []billing.StoreFamily{
+		"pokemon": {Game: "pokemon", Stores: []billing.StoreFamily{
+			tcg,
 			{Key: "cardkingdom", Name: "Card Kingdom", Shorthands: []string{"CK", "CKBLLast"}},
 			{Key: "trollandtoad", Name: "Troll and Toad", Shorthands: []string{"TNT"}},
 		}},

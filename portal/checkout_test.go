@@ -521,7 +521,7 @@ func TestCancelWithoutSessionIDKeepsInvite(t *testing.T) {
 	}
 }
 
-func TestCheckoutConfirmNamesImpliedAndPickedStores(t *testing.T) {
+func TestCheckoutConfirmNamesBundledAndPickedStores(t *testing.T) {
 	ts := newTestServer(t)
 	ts.withStripe()
 	_, ck, _ := ts.signIn(t, "ann@example.com")
