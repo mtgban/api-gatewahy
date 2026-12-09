@@ -69,8 +69,8 @@ func (s *Server) describeEntitlement(sites *siteLookup, e apiaccess.Entitlement)
 	case scope == apiaccess.ScopeBase:
 		v.Stores = "every EU and US store"
 	default:
-		implied, selectable, _ := sites.families(e.Games)
-		v.Stores = storeNames(append(implied, selectable...), strings.Split(scope, ","))
+		families, _ := sites.families(e.Games)
+		v.Stores = storeNames(families, strings.Split(scope, ","))
 		scope = apiproductlist.StoreScopeExplicit
 	}
 	if p, ok := s.packageFor(e, scope); ok {
@@ -89,11 +89,13 @@ func (s *Server) prefillQuery(sites *siteLookup, e apiaccess.Entitlement) url.Va
 	scope := e.StoreScope
 	if !e.IsHistory() && scope != apiaccess.ScopeAll && scope != apiaccess.ScopeBase {
 		have := strings.Split(scope, ",")
-		// A shorthand no current family owns is dropped.
+		// A shorthand no current family owns is dropped, and the bundled family is not a pick.
+		pkg, _ := s.packageFor(e, apiproductlist.StoreScopeExplicit)
+		bundled := strings.ToLower(pkg.BundledStore)
 		var keys []string
-		_, selectable, complete := sites.families(e.Games)
-		for _, f := range selectable {
-			if !slices.Contains(keys, f.Key) && slices.ContainsFunc(f.Shorthands, func(sh string) bool { return slices.Contains(have, sh) }) {
+		families, complete := sites.families(e.Games)
+		for _, f := range families {
+			if f.Key != bundled && !slices.Contains(keys, f.Key) && slices.ContainsFunc(f.Shorthands, func(sh string) bool { return slices.Contains(have, sh) }) {
 				keys = append(keys, f.Key)
 			}
 		}
@@ -157,8 +159,8 @@ func (s *Server) newSiteLookup(ctx context.Context) *siteLookup {
 	return &siteLookup{s: s, ctx: ctx, sites: map[string]billing.SiteStores{}, failed: map[string]bool{}}
 }
 
-// families gathers the games' implied and selectable families; complete is false when a site could not be read.
-func (l *siteLookup) families(games []string) (implied, selectable []billing.StoreFamily, complete bool) {
+// families gathers the games' families; complete is false when a site could not be read.
+func (l *siteLookup) families(games []string) (families []billing.StoreFamily, complete bool) {
 	complete = true
 	for _, g := range games {
 		site, ok := l.site(g)
@@ -166,10 +168,10 @@ func (l *siteLookup) families(games []string) (implied, selectable []billing.Sto
 			complete = false
 			continue
 		}
-		implied = append(implied, site.Implied...)
-		selectable = append(selectable, site.Stores...)
+		families = append(families, site.Implied...)
+		families = append(families, site.Stores...)
 	}
-	return implied, selectable, complete
+	return families, complete
 }
 
 func (l *siteLookup) site(game string) (billing.SiteStores, bool) {

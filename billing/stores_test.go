@@ -18,7 +18,7 @@ import (
 	"github.com/mtgban/api-gatewahy/config"
 )
 
-func TestResolveUnionsImpliedAndSelected(t *testing.T) {
+func TestResolveUnionsBundledAndSelected(t *testing.T) {
 	lister := billingtest.NewFakeStores()
 	p, err := billing.Plan{Package: "starter", Interval: "monthly", Games: []string{"magic", "pokemon"}, Stores: []string{"starcitygames", "cardkingdom"}}.Normalize(testCatalog)
 	if err != nil {
@@ -37,6 +37,22 @@ func TestResolveUnionsImpliedAndSelected(t *testing.T) {
 	if got := r.StoreNames(); !slices.Equal(got, []string{"TCGplayer", "Card Kingdom", "Star City Games"}) {
 		t.Errorf("names %v", got)
 	}
+
+	// Pokemon lists the bundled family among its stores, not under implied.
+	p, err = billing.Plan{Package: "starter", Interval: "monthly", Games: []string{"pokemon"}, Stores: []string{"trollandtoad"}}.Normalize(testCatalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err = p.Resolve(context.Background(), testCatalog, lister)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Scope != "TCGDirect,TCGDirectNet,TCGLow,TCGMarket,TCGPlayer,TNT" {
+		t.Errorf("pokemon scope %q", r.Scope)
+	}
+	if got := r.StoreNames(); !slices.Equal(got, []string{"TCGplayer", "Troll and Toad"}) {
+		t.Errorf("pokemon names %v", got)
+	}
 }
 
 func TestResolveRejectsKeysNoSiteSells(t *testing.T) {
@@ -47,7 +63,7 @@ func TestResolveRejectsKeysNoSiteSells(t *testing.T) {
 	}{
 		{[]string{"magic"}, "xyz"},
 		{[]string{"magic"}, "trollandtoad"},
-		{[]string{"magic", "pokemon"}, "tcgplayer"},
+		{[]string{"magic", "pokemon"}, "tcg"},
 	}
 	for _, c := range cases {
 		p, err := billing.Plan{Package: "starter", Interval: "monthly", Games: c.games, Stores: []string{c.key}}.Normalize(testCatalog)

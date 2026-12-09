@@ -203,8 +203,8 @@ prints a hosted Checkout URL for the account. `-games` defaults to `magic`
 but is not forced into the list; pass a different value, for example
 `-games pokemon`, and magic is left out of the plan. `-stores` applies to
 `starter` only and lists store
-family keys (`cardkingdom,starcitygames`), resolved as described under
-[Store families](#store-families); the implied family is added on its own.
+family keys (`ck,scg`), resolved as described under
+[Store families](#store-families); the package's bundled family is added on its own.
 `-interval` defaults to `monthly`; `quarterly` needs `-invite` with a token
 from `invite create`. The account must already exist (`account add`).
 
@@ -536,13 +536,16 @@ to the subscription id; `grant list` shows them beside manual grants.
 ### Store families
 
 The pricing page submits store family keys, one `stores` value per picked
-family (`stores=cardkingdom&stores=starcitygames`), and the gateway's change
-plan link carries them comma-joined. A family is one entry of a game site's
-scraper config, keyed by its lowercase config name. The gateway keeps no store
+family (`stores=ck&stores=scg`), and the gateway's change
+plan link carries them comma-joined. A family is one store, keyed by its
+scrapers' `ScraperInfo.Family` lowercased. The gateway keeps no store
 list of its own: each game site serves its families publicly at
 `GET /api-plans/stores.json` on the origin of that game's `games.<game>.upstream`,
 as `{"game", "implied": [...], "stores": [...]}`, where each family is
-`{"key", "name", "shorthands"}`.
+`{"key", "name", "shorthands"}`. The starter package's `bundled_store` in
+the site's price list (`"TCG"`) names the family every starter plan
+includes; the gateway finds it under `implied` or `stores`, and it is never
+a pick.
 
 At checkout, on the confirm page, at plan change, and when the webhook or the
 nightly reconcile writes an entitlement, the gateway fetches that list for
@@ -560,7 +563,7 @@ customer sees "Store <key> is not available for the games you picked." The
 extra store count is the number of keys past the package's included stores.
 
 The entitlement's store scope is the sorted union of the shorthands of every
-site's implied families and of the picked families, exactly the list the
+site's bundled family and of the picked families, exactly the list the
 backend matches. The scope is whatever the sites list at that moment: a
 reconcile that runs while a site is only partly loaded (a scraper not loaded
 yet, so its shorthands are missing from stores.json) writes a narrower

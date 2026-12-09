@@ -382,7 +382,8 @@ caches each game's list for 5 minutes (5 s fetch timeout, one fetch per
 burst, last good list served after a failure with a 30 s backoff, one
 Discord alert once a list is an hour stale). `Plan.Resolve` turns picked
 family keys into the union of backend shorthands across the plan's games,
-plus every implied family; a key no site offers is a `ValidationError`.
+plus the package's `bundled_store` family, found under `implied` or
+`stores`; a key no site offers as a pick is a `ValidationError`.
 
 ### 6.3 Stripe access (`stripe.go`)
 

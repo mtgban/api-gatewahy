@@ -32,14 +32,15 @@ const (
 // ErrStoresUnavailable means a game site's store list could not be loaded.
 var ErrStoresUnavailable = errors.New("billing: store list unavailable")
 
-// StoreFamily is one scraper config entry a site sells, with its backend shorthands.
+// StoreFamily is one store a site sells, keyed by its scrapers' Family lowercased, with its backend shorthands.
 type StoreFamily struct {
 	Key        string   `json:"key"`
 	Name       string   `json:"name"`
 	Shorthands []string `json:"shorthands"`
 }
 
-// SiteStores is one game site's stores.json: implied families and selectable ones.
+// SiteStores is one game site's stores.json. A package's bundled family may
+// be listed under Implied or under Stores; Resolve looks in both.
 type SiteStores struct {
 	Game    string        `json:"game"`
 	Implied []StoreFamily `json:"implied"`
@@ -224,14 +225,14 @@ type ResolvedPlan struct {
 	Scope string
 	// Modes are the package's modes and each mode add-on's, in apiaccess.ValidModes order.
 	Modes []string
-	// Implied are the implied family names; Names maps each picked key to its name.
-	Implied []string
+	// Bundled are the bundled family's names; Names maps each picked key to its name.
+	Bundled []string
 	Names   map[string]string
 }
 
-// StoreNames lists the implied families, then the picked ones in key order.
+// StoreNames lists the bundled family, then the picked ones in key order.
 func (r ResolvedPlan) StoreNames() []string {
-	out := slices.Clone(r.Implied)
+	out := slices.Clone(r.Bundled)
 	for _, k := range r.Stores {
 		if n := r.Names[k]; n != "" {
 			out = append(out, n)
@@ -254,25 +255,25 @@ func (p Plan) Resolve(ctx context.Context, cat *apiproductlist.ProductList, list
 		return ResolvedPlan{}, fmt.Errorf("%w: no store lister", ErrStoresUnavailable)
 	}
 	r.Names = map[string]string{}
+	bundled := strings.ToLower(pkg.BundledStore)
 	var shorthands []string
 	for _, g := range p.Games {
 		site, err := lister.SiteStores(ctx, g)
 		if err != nil {
 			return ResolvedPlan{}, fmt.Errorf("%w: %s: %w", ErrStoresUnavailable, g, err)
 		}
-		for _, f := range site.Implied {
-			shorthands = append(shorthands, f.Shorthands...)
-			if !slices.Contains(r.Implied, f.Name) {
-				r.Implied = append(r.Implied, f.Name)
-			}
-		}
-		for _, f := range site.Stores {
-			if !slices.Contains(p.Stores, f.Key) {
-				continue
-			}
-			shorthands = append(shorthands, f.Shorthands...)
-			if _, seen := r.Names[f.Key]; !seen {
-				r.Names[f.Key] = f.Name
+		for _, f := range slices.Concat(site.Implied, site.Stores) {
+			switch {
+			case f.Key == bundled:
+				shorthands = append(shorthands, f.Shorthands...)
+				if !slices.Contains(r.Bundled, f.Name) {
+					r.Bundled = append(r.Bundled, f.Name)
+				}
+			case slices.Contains(p.Stores, f.Key):
+				shorthands = append(shorthands, f.Shorthands...)
+				if _, seen := r.Names[f.Key]; !seen {
+					r.Names[f.Key] = f.Name
+				}
 			}
 		}
 	}
