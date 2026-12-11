@@ -2,7 +2,7 @@ module github.com/mtgban/api-gatewahy
 
 go 1.26.10
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/lib/pq v1.12.3
