@@ -3,6 +3,7 @@
 {{with .Data}}
 <div class="card">
   <p>{{.Days}} days of every store and every game for {{if .Name}}<strong>{{.Name}}</strong> ({{.Email}}){{else}}<strong>{{.Email}}</strong>{{end}}. Nothing is charged and nothing renews; when it ends you can pick a plan.</p>
+  <p class="dim">By starting a trial you agree to the <a href="{{$.TermsURL}}">API Terms of Service</a>.</p>
   <form method="POST" action="/trial">
     <input type="hidden" name="t" value="{{.Token}}">
     <input type="hidden" name="return_to" value="{{.ReturnTo}}">

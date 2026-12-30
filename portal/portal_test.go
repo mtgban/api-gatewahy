@@ -175,6 +175,19 @@ func TestRenderSetsSecurityHeaders(t *testing.T) {
 	}
 }
 
+func TestFooterLinksPolicies(t *testing.T) {
+	ts := newTestServer(t)
+	body := ts.do("GET", "/login", "").Body.String()
+	for _, link := range []string{
+		`<a href="https://mtgban.com/privacy">Privacy Policy</a>`,
+		`<a href="https://mtgban.com/api-terms">API Terms</a>`,
+	} {
+		if !strings.Contains(body, link) {
+			t.Errorf("footer lacks %s", link)
+		}
+	}
+}
+
 func TestValidReturnTo(t *testing.T) {
 	const fb = "https://mtgban.com/api-plans"
 	cases := map[string]string{

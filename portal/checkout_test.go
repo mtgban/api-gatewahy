@@ -58,6 +58,9 @@ func TestCheckoutConfirmAndPost(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(body, "$599") || !strings.Contains(body, "Card Kingdom") || !strings.Contains(body, "pokemon") || !strings.Contains(body, `name="csrf" value="`+csrf+`"`) {
 		t.Fatalf("confirm: %d %s", rec.Code, body)
 	}
+	if !strings.Contains(body, `By subscribing you agree to the <a href="https://mtgban.com/api-terms">API Terms of Service</a>.`) {
+		t.Errorf("confirm lacks the terms line: %s", body)
+	}
 	form := url.Values{"csrf": {csrf}, "package": {"starter"}, "interval": {"monthly"}, "games": {"magic,pokemon"}, "stores": {"cardkingdom,starcitygames"}, "return_to": {"https://pokemon.mtgban.com/api-plans"}}
 	rec = ts.do("POST", "/checkout", form.Encode(), ck)
 	if rec.Code != 303 || len(f.Sessions) != 1 || rec.Header().Get("Location") != billingtest.CheckoutURL(f.SessionIDs[0]) {
@@ -344,6 +347,9 @@ func TestCheckoutChangeConfirm(t *testing.T) {
 	body := rec.Body.String()
 	if rec.Code != 200 || !strings.Contains(body, `action="/account/plan"`) || !strings.Contains(body, "(unchanged)") || !strings.Contains(body, "$799") {
 		t.Fatalf("change confirm: %d %s", rec.Code, body)
+	}
+	if !strings.Contains(body, `By changing your plan you agree to the <a href="https://mtgban.com/api-terms">API Terms of Service</a>.`) {
+		t.Errorf("change confirm lacks the terms line: %s", body)
 	}
 }
 

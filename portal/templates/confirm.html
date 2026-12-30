@@ -19,6 +19,7 @@
   {{else}}
   <p class="dim">Promotion codes can be entered on the next page. You can cancel any time from your account.</p>
   {{end}}
+  <p class="dim">By {{if .Change}}changing your plan{{else}}subscribing{{end}} you agree to the <a href="{{$.TermsURL}}">API Terms of Service</a>.</p>
   <form method="POST" action="{{.Action}}">
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
     {{range $k, $vs := .Fields}}{{range $vs}}<input type="hidden" name="{{$k}}" value="{{.}}">{{end}}{{end}}
