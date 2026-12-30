@@ -108,6 +108,7 @@ type page struct {
 	Notice     string
 	PricingURL string
 	PrivacyURL string
+	TermsURL   string
 	GuideURL   string
 	PublicURL  string
 	// Wide lets a page with several tables use more of the viewport.
@@ -190,7 +191,7 @@ func (s *Server) logf(format string, args ...any) {
 
 // pageFor is the common page frame for sess.
 func (s *Server) pageFor(sess *session.Session, title string) page {
-	p := page{Title: title, Session: sess, PricingURL: s.PricingURL, PublicURL: s.PublicURL, PrivacyURL: siteOrigin(s.PricingURL) + "/privacy", GuideURL: siteOrigin(s.PricingURL) + "/guide#api-getting-started"}
+	p := page{Title: title, Session: sess, PricingURL: s.PricingURL, PublicURL: s.PublicURL, PrivacyURL: siteOrigin(s.PricingURL) + "/privacy", TermsURL: siteOrigin(s.PricingURL) + "/api-terms", GuideURL: siteOrigin(s.PricingURL) + "/guide#api-getting-started"}
 	if sess != nil {
 		p.CSRF = s.Sessions.CSRF(*sess)
 	}
@@ -206,6 +207,9 @@ func (s *Server) render(w http.ResponseWriter, status int, name string, p page) 
 	}
 	if p.PrivacyURL == "" {
 		p.PrivacyURL = siteOrigin(s.PricingURL) + "/privacy"
+	}
+	if p.TermsURL == "" {
+		p.TermsURL = siteOrigin(s.PricingURL) + "/api-terms"
 	}
 	if p.GuideURL == "" {
 		p.GuideURL = siteOrigin(s.PricingURL) + "/guide#api-getting-started"

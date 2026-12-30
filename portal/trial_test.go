@@ -42,6 +42,9 @@ func TestTrialGrantsOnceAndSignsIn(t *testing.T) {
 		!strings.Contains(rec.Body.String(), "Ann Example") {
 		t.Fatalf("confirm: %d %s", rec.Code, rec.Body.String())
 	}
+	if !strings.Contains(rec.Body.String(), `By starting a trial you agree to the <a href="https://mtgban.com/api-terms">API Terms of Service</a>.`) {
+		t.Errorf("confirm lacks the terms line: %s", rec.Body.String())
+	}
 
 	rec = ts.do("POST", "/trial", "t="+tok+"&return_to=https%3A%2F%2Fpokemon.mtgban.com%2Fapi-plans")
 	ck := cookieNamed(rec, session.CookieName)
