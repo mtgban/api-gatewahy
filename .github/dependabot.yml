@@ -12,3 +12,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # The image's Go line moves by hand, together with go.mod's.
+      - dependency-name: golang
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
